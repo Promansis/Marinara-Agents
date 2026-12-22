@@ -15529,7 +15529,7 @@ async function main() {
             }
           };
           await checkHiddenRowMenus();
-          // A hidden row whose import can be retried stays ticked in the Hidden group, not in Ready.
+          // A tick on a hidden row means Show selected, so a failed import ticks nothing and is retried from its results.
           const failedImportRoute = "**/api/long-term-memory/import/source-notes";
           await page.route(failedImportRoute, async (route) =>
             route.fulfill({
@@ -15567,20 +15567,28 @@ async function main() {
           await messagesPreview
             .locator('[data-ltm-source-action="import"][data-ltm-source-id="chat-long:messages:m1"]')
             .click();
+          const retriedImport = page.waitForRequest(failedImportRoute);
+          await page.getByRole("button", { name: /^Retry failed/u }).click();
+          assert.deepEqual(
+            (await retriedImport).postDataJSON().sourceIds,
+            ["chat-long:messages:m1"],
+            "the results retry the failed hidden row",
+          );
           await page.getByRole("button", { name: "Back to preview" }).click();
           await openHiddenGroup();
-          await messagesPreview.locator('[data-ltm-source-action="show-selected"]').waitFor();
+          await messageRow("m1").waitFor();
           assert.equal(
             await messagesPreview.locator('[data-ltm-source-select="chat-long:messages:m1"]').isChecked(),
-            true,
-            "the failed hidden row is ticked for retry",
+            false,
+            "a failed hidden row is not ticked, which would offer to show it",
           );
           assert.equal(
-            await messagesPreview.locator('[data-ltm-source-action="import-selected"]').count(),
+            await messagesPreview
+              .locator('[data-ltm-source-action="show-selected"], [data-ltm-source-action="import-selected"]')
+              .count(),
             0,
-            "its retry tick is not a Ready selection",
+            "a failed hidden import leaves nothing selected",
           );
-          await messagesPreview.locator('[data-ltm-source-select="chat-long:messages:m1"]').uncheck();
           await page.unroute(failedImportRoute);
           if (await page.locator("[data-ltm-source-preview-pane]").first().isVisible()) {
             await dockDetailPanel(page, "24rem");

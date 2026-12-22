@@ -15597,6 +15597,8 @@ async function main() {
           if (await page.locator("[data-ltm-source-preview-pane]").first().isVisible()) {
             await dockDetailPanel(page, "24rem");
             await page.locator("[data-ltm-source-preview-pane]").first().waitFor({ state: "hidden" });
+            // The stylesheet hides the pane first; the rows change to their narrow buttons a moment later.
+            await messagesPreview.locator('[data-ltm-source-row-more="chat-long:messages:m1"]').waitFor();
             await checkHiddenRowMenus();
             await dockDetailPanel(page, null);
             await page.locator("[data-ltm-source-preview-pane]").first().waitFor();

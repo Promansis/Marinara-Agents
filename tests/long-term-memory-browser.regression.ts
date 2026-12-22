@@ -15531,8 +15531,10 @@ async function main() {
           await checkHiddenRowMenus();
           // A tick on a hidden row means Show selected, so a failed import ticks nothing and is retried from its results.
           const failedImportRoute = "**/api/long-term-memory/import/source-notes";
-          await page.route(failedImportRoute, async (route) =>
-            route.fulfill({
+          let failedImports = 0;
+          await page.route(failedImportRoute, async (route) => {
+            failedImports += 1;
+            await route.fulfill({
               json: {
                 operationId: "00000000-0000-4000-8000-000000000009",
                 batchStatus: "failed",
@@ -15545,7 +15547,7 @@ async function main() {
                     sourceWriteStatus: "failed",
                     extractionStatus: "not_started",
                     retryable: true,
-                    error: { code: "source_write_failed", message: "Write failed" },
+                    error: { code: "source_write_failed", message: `Write failed (${failedImports})` },
                   },
                 ],
                 missingSourceIds: [],
@@ -15559,8 +15561,8 @@ async function main() {
                   sourceWriteFailed: 1,
                 },
               },
-            }),
-          );
+            });
+          });
           const hiddenIcons = messagesPreview.locator('[data-ltm-source-row-icons="chat-long:messages:m1"]');
           if (!(await hiddenIcons.isVisible()))
             await messagesPreview.locator('[data-ltm-source-row-more="chat-long:messages:m1"]').click();
@@ -15574,6 +15576,8 @@ async function main() {
             ["chat-long:messages:m1"],
             "the results retry the failed hidden row",
           );
+          // The retry opens its own results, so wait for them before going back to the list.
+          await page.locator("[data-ltm-source-import-failures]").getByText("Write failed (2)").waitFor();
           await page.getByRole("button", { name: "Back to preview" }).click();
           await openHiddenGroup();
           await messageRow("m1").waitFor();
